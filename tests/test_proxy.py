@@ -552,3 +552,25 @@ async def test_too_many_argument_values_are_rejected(
         },
     )
     assert response.status_code == 422
+
+
+
+@pytest.mark.asyncio
+async def test_oversized_jwt_identity_claims_are_rejected(
+    client: httpx.AsyncClient,
+) -> None:
+    oversized_subject = _make_token(user_id="u" * 129, role="intern")
+    subject_response = await client.post(
+        "/v1/proxy/execute",
+        headers={"Authorization": f"Bearer {oversized_subject}"},
+        json={"tool_name": "read_customer", "arguments": {"limit": 10}},
+    )
+    assert subject_response.status_code == 401
+
+    oversized_role = _make_token(user_id="intern-01", role="r" * 129)
+    role_response = await client.post(
+        "/v1/proxy/execute",
+        headers={"Authorization": f"Bearer {oversized_role}"},
+        json={"tool_name": "read_customer", "arguments": {"limit": 10}},
+    )
+    assert role_response.status_code == 401
