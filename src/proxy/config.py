@@ -13,6 +13,10 @@ class Settings(BaseSettings):
 
     jwt_secret: str = Field(min_length=32, validation_alias="JWT_SECRET")
     audit_hmac_key: str = Field(min_length=32, validation_alias="AUDIT_HMAC_KEY")
+    audit_database_path: Path = Field(
+        default=Path(__file__).resolve().parents[2] / "data" / "audit.sqlite3",
+        validation_alias="AUDIT_DATABASE_PATH",
+    )
     jwt_algorithm: str = Field(default="HS256", validation_alias="JWT_ALGORITHM")
     jwt_issuer: str = Field(default="agent-guard-proxy", min_length=1, max_length=256, validation_alias="JWT_ISSUER")
     jwt_audience: str = Field(default="agent-guard-clients", min_length=1, max_length=256, validation_alias="JWT_AUDIENCE")
