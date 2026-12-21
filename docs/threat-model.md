@@ -30,7 +30,7 @@ This document describes the intended security boundary of the current reference 
 | Argument violates configured rule | Required regex, numeric bounds, blocked patterns | Regex rules are not a semantic parser |
 | Policy engine throws an exception | Request is denied | Alerting and incident response are external |
 | Downstream service is unavailable | Timeout and gateway error mapping | Availability and retries are not fully managed |
-| Audit record is altered | HMAC-linked record verification helper | In-memory chain and stdout output are not durable tamper-proof storage |
+| Audit record is altered or deleted | SQLite-backed HMAC chain, sequence checks, and durable head checkpoint verified at startup | Local database and key remain within one trust boundary; coordinated replacement or rollback to an older consistent snapshot is not detected without an external checkpoint |
 
 ## Out of scope / not yet implemented
 
@@ -38,7 +38,7 @@ This document describes the intended security boundary of the current reference 
 - OAuth/OIDC issuer discovery, JWKS rotation, asymmetric JWT verification, token revocation, or tenant isolation.
 - Fine-grained resource-level authorization beyond configured argument rules.
 - Semantic SQL parsing, query planning, or universal prompt-injection detection.
-- Durable append-only audit storage, remote log signing, retention controls, alerting, or SIEM integration.
+- Independent external checkpointing, remote log signing, retention controls, alerting, or SIEM integration.
 - Rate limiting, quotas, concurrency controls, circuit breakers, and distributed deployment coordination.
 - TLS termination, service-to-service mTLS, network segmentation, and production secret management.
 - A full sandbox for arbitrary tools or untrusted code.
