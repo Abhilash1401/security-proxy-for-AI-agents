@@ -50,16 +50,16 @@ def get_current_user(
 
     user_id = payload.get("sub")
     role = payload.get("role")
-    if not isinstance(user_id, str) or not user_id.strip():
+    if not isinstance(user_id, str) or not user_id.strip() or len(user_id) > 128:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="JWT 'sub' claim must be a non-empty string.",
+            detail="JWT 'sub' claim must be a non-empty string of at most 128 characters.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if not isinstance(role, str) or not role.strip():
+    if not isinstance(role, str) or not role.strip() or len(role) > 128:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="JWT 'role' claim must be a non-empty string.",
+            detail="JWT 'role' claim must be a non-empty string of at most 128 characters.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
