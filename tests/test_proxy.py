@@ -628,3 +628,23 @@ def test_policy_regex_length_is_bounded(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="exceeds 256 characters"):
         PolicyEngine(path)
+
+
+@pytest.mark.asyncio
+async def test_execution_rate_limit_returns_429(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RATE_LIMIT_REQUESTS", "1")
+    monkeypatch.setenv("RATE_LIMIT_WINDOW_SECONDS", "60")
+    get_settings.cache_clear()
+    first = await client.post(
+        "/v1/proxy/execute",
+        json={"tool_name": "read_customer", "arguments": {"limit": 10}},
+    )
+    second = await client.post(
+        "/v1/proxy/execute",
+        json={"tool_name": "read_customer", "arguments": {"limit": 10}},
+    )
+    assert first.status_code == 401
+    assert second.status_code == 429
+    assert second.headers.get("Retry-After")
