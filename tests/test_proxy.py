@@ -722,3 +722,37 @@ def test_two_persistent_audit_instances_serialize_appends(tmp_path: Path) -> Non
     restarted = AuditChain(TEST_AUDIT_KEY, database)
     assert [row["sequence"] for row in restarted.read_records()] == [1, 2]
     assert restarted.verify_persisted()
+
+
+@pytest.mark.asyncio
+async def test_audit_failure_prevents_downstream_forwarding(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    forwarded = False
+
+    def fail_audit(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("audit unavailable")
+
+    async def mark_forwarded(*args: object, **kwargs: object) -> dict[str, object]:
+        nonlocal forwarded
+        forwarded = True
+        return {"ok": True}
+
+    monkeypatch.setattr("proxy.api.routes.log_audit_event", fail_audit)
+    monkeypatch.setattr(
+        "proxy.api.routes.DownstreamForwarder.forward_tool_call", mark_forwarded
+    )
+    token = _make_token(user_id="intern-01", role="intern")
+
+    with pytest.raises(RuntimeError, match="audit unavailable"):
+        await client.post(
+            "/v1/proxy/execute",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "tool_name": "read_customer",
+                "agent_id": "support-agent-01",
+                "arguments": {"customer_id": "record-101", "limit": 10},
+            },
+        )
+
+    assert forwarded is False
