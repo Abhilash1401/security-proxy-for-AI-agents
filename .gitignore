@@ -10,3 +10,8 @@ build/
 dist/
 mock_mcp/test_company.db
 mock_mcp/test_company.db-*
+
+# Local durable audit database and SQLite sidecar files
+data/
+*.sqlite3
+*.sqlite3-*

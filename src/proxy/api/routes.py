@@ -109,6 +109,20 @@ async def execute_tool_call(
             },
         )
 
+    # Persist the authorization decision before invoking an external side effect.
+    # If the audit store is unavailable, the downstream action must not run.
+    log_audit_event(
+        request.app.state.audit_chain,
+        user_id=user.user_id,
+        role=user.role,
+        agent_id=payload.agent_id,
+        tool_name=payload.tool_name,
+        verdict="ALLOW",
+        reason=decision.reason,
+        latency_ms=policy_latency_ms,
+        request_id=request_id,
+    )
+
     forwarder = DownstreamForwarder(request.app.state.http_client)
     try:
         downstream_result = await forwarder.forward_tool_call(
@@ -132,17 +146,6 @@ async def execute_tool_call(
         raise
 
     total_latency_ms = (time.perf_counter() - eval_start) * 1000.0
-    log_audit_event(
-        request.app.state.audit_chain,
-        user_id=user.user_id,
-        role=user.role,
-        agent_id=payload.agent_id,
-        tool_name=payload.tool_name,
-        verdict="ALLOW",
-        reason=decision.reason,
-        latency_ms=total_latency_ms,
-        request_id=request_id,
-    )
 
     return ProxyResponse(
         status="allowed",

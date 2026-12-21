@@ -53,7 +53,7 @@ The included demo uses a local REST tool contract. **It is not a native MCP JSON
 | Policy | YAML role/tool allow-rules, required regex patterns, numeric bounds, blocked patterns, default deny |
 | Failure behavior | Policy evaluation exceptions are denied; downstream timeouts and failures are mapped to gateway errors |
 | Forwarding | HTTP POST to a configured downstream REST tool endpoint |
-| Audit | Structured JSON records with sequence, previous-record linkage, and HMAC integrity |
+| Audit | SQLite-persisted JSON records with sequence linkage, HMAC integrity, and a durable head checkpoint |
 | API | FastAPI `/health` and `POST /v1/proxy/execute` endpoints |
 | Demo | Pydantic AI agent plus role-bounded SQLite customer tool server |
 | Request controls | Bounded request bodies, UUID request IDs, and per-process per-IP execution rate limiting |
@@ -218,7 +218,7 @@ This project is a reference implementation, not a complete agent-security platfo
 - JWT verification checks configured issuer and audience claims as well as signature and time claims. The shared HMAC secret still requires controlled issuance, short token lifetimes, key rotation, and managed secret storage.
 - The demo forwards identity using headers. The downstream service must be reachable only through trusted network paths and must independently validate or trust those headers only from the proxy.
 - Request rate limiting is in-memory and per process; multi-worker or multi-replica deployments need a shared gateway or distributed limiter.
-- The current audit chain is process-local and emitted as structured log records. It is not a durable, tamper-proof external log service; protect, ship, retain, and independently verify logs in a real deployment.
+- The audit chain is persisted in a local SQLite database. Startup verifies record signatures, sequence continuity, and the durable head checkpoint; detected corruption or deletion fails closed. This is not an externally anchored or tamper-proof log service: an attacker able to replace both the database and signing key, or restore an older consistent snapshot, can defeat local-only checks. Use independent key management and external signed checkpoints for stronger assurance. The authorization decision is written before forwarding so an audit-store failure prevents the downstream action.
 - The SQLite service is deliberately narrow and uses synthetic data. Do not expose it to untrusted networks or use it as a production database.
 - The demo's role tokens are generated locally for demonstration. Replace this flow with your organization's identity provider before deployment.
 

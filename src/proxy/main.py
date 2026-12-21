@@ -20,7 +20,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Manage PolicyEngine and shared async httpx client lifecycle."""
     settings = get_settings()
     app.state.policy_engine = PolicyEngine(settings.policy_path)
-    app.state.audit_chain = AuditChain(settings.audit_hmac_key)
+    app.state.audit_chain = AuditChain(settings.audit_hmac_key, settings.audit_database_path)
     app.state.http_client = httpx.AsyncClient(
         base_url=settings.downstream_tool_url,
         timeout=settings.forward_timeout_seconds,

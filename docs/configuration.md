@@ -14,6 +14,7 @@ Configuration is loaded by Pydantic Settings from environment variables and the 
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `AUDIT_DATABASE_PATH` | `data/audit.sqlite3` | SQLite file used for durable audit records and the chain-head checkpoint |
 | `JWT_ALGORITHM` | `HS256` | Allowed values: `HS256`, `HS384`, `HS512` |
 | `JWT_ISSUER` | `agent-guard-proxy` | Required issuer claim; other issuers are rejected |
 | `JWT_AUDIENCE` | `agent-guard-clients` | Required audience claim; other audiences are rejected |
