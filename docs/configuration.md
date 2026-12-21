@@ -71,3 +71,19 @@ roles:
 A required pattern must match its argument. A configured numeric bound also makes that argument mandatory. Unknown roles and tools are denied.
 
 **Important:** the engine evaluates configured patterns and numeric bounds; it does not understand the semantics of arbitrary tool arguments. Do not treat regular expressions as a substitute for parameterized queries, downstream authorization, or domain-specific validation.
+
+
+## Tool argument request limits
+
+The proxy validates the complete `arguments` tree before policy evaluation and forwarding:
+
+| Limit | Maximum |
+|---|---:|
+| Top-level argument keys | 128 |
+| Total argument values visited | 512 |
+| Nested object/list depth | 12 |
+| String value length | 4,096 characters |
+| Object key length | 128 characters |
+| Integer magnitude | 256 bits |
+
+Non-finite floating-point values and non-JSON-compatible values are rejected. These bounds reduce avoidable memory, CPU, and regex-processing exposure; they are not a substitute for an ingress request-body limit at the reverse proxy or ASGI server.

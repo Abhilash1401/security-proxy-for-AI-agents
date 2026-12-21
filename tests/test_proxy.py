@@ -501,3 +501,76 @@ async def test_forwarder_preserves_downstream_client_error_details() -> None:
 
     assert exc_info.value.status_code == 400
     assert "no column named unknown_column" in exc_info.value.detail
+
+
+
+@pytest.mark.asyncio
+async def test_oversized_argument_string_is_rejected(client: httpx.AsyncClient) -> None:
+    token = _make_token(user_id="intern-01", role="intern")
+    response = await client.post(
+        "/v1/proxy/execute",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "tool_name": "read_customer",
+            "arguments": {"customer_id": "x" * 4097, "limit": 10},
+        },
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_excessively_nested_arguments_are_rejected(
+    client: httpx.AsyncClient,
+) -> None:
+    token = _make_token(user_id="intern-01", role="intern")
+    nested: dict[str, object] = {"value": "safe"}
+    for _ in range(13):
+        nested = {"child": nested}
+    response = await client.post(
+        "/v1/proxy/execute",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"tool_name": "read_customer", "arguments": nested},
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_too_many_argument_values_are_rejected(
+    client: httpx.AsyncClient,
+) -> None:
+    token = _make_token(user_id="intern-01", role="intern")
+    response = await client.post(
+        "/v1/proxy/execute",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "tool_name": "read_customer",
+            "arguments": {
+                "customer_id": "record-101",
+                "limit": 10,
+                "metadata": {"items": list(range(512))},
+            },
+        },
+    )
+    assert response.status_code == 422
+
+
+
+@pytest.mark.asyncio
+async def test_oversized_jwt_identity_claims_are_rejected(
+    client: httpx.AsyncClient,
+) -> None:
+    oversized_subject = _make_token(user_id="u" * 129, role="intern")
+    subject_response = await client.post(
+        "/v1/proxy/execute",
+        headers={"Authorization": f"Bearer {oversized_subject}"},
+        json={"tool_name": "read_customer", "arguments": {"limit": 10}},
+    )
+    assert subject_response.status_code == 401
+
+    oversized_role = _make_token(user_id="intern-01", role="r" * 129)
+    role_response = await client.post(
+        "/v1/proxy/execute",
+        headers={"Authorization": f"Bearer {oversized_role}"},
+        json={"tool_name": "read_customer", "arguments": {"limit": 10}},
+    )
+    assert role_response.status_code == 401
