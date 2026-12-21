@@ -21,9 +21,10 @@
 4. The policy engine finds a rule for the verified role and tool. Missing rules are denied.
 5. Required argument patterns, numeric bounds, and blocked patterns are evaluated.
 6. A denied request is audited and returned as HTTP 403. An unexpected policy-engine exception is also denied.
-7. An allowed request is forwarded to `{DOWNSTREAM_TOOL_URL}/v1/tools/{tool_name}` with the JSON arguments and delegated identity headers.
-8. The outcome is audited. The proxy returns the downstream JSON result in a response envelope.
-9. Middleware adds `X-Request-ID` and `X-Process-Time-Ms` to the response.
+7. The authorization `ALLOW` decision is durably audited before the proxy invokes the downstream service; an audit-store failure prevents forwarding.
+8. An allowed request is forwarded to `{DOWNSTREAM_TOOL_URL}/v1/tools/{tool_name}` with the JSON arguments and delegated identity headers. A downstream failure is recorded as a separate `ERROR` event.
+9. The proxy returns the downstream JSON result in a response envelope.
+10. Middleware adds `X-Request-ID` and `X-Process-Time-Ms` to the response.
 
 ## Trust boundaries
 
