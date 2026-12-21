@@ -1,6 +1,7 @@
 """HMAC-chained JSON audit records with optional SQLite durability."""
 
 from collections.abc import Mapping, Sequence
+from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
 import hmac
@@ -49,7 +50,7 @@ class AuditChain:
         return connection
 
     def _initialize_database(self) -> None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.execute(
                 """
@@ -85,6 +86,7 @@ class AuditChain:
             rows = connection.execute(
                 "SELECT record_json FROM audit_records ORDER BY sequence"
             ).fetchall()
+            connection.commit()
 
         records = [json.loads(row["record_json"]) for row in rows]
         if not self.verify(records, self._signing_key.decode("utf-8")):
@@ -196,6 +198,7 @@ class AuditChain:
                 "UPDATE audit_metadata SET head_sequence = ?, head_hash = ? WHERE singleton = 1",
                 (sequence, record_hash),
             )
+            connection.commit()
         self._chain_id = str(record["chain_id"])
         self._sequence = sequence
         self._previous_hash = record_hash
