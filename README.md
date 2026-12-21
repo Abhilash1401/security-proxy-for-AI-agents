@@ -1,5 +1,10 @@
 # Agent Guard Proxy
 
+> [!WARNING]
+> **UNDER ACTIVE DEVELOPMENT — NOT READY FOR USE**
+>
+> This repository is a work in progress and is currently under development and maintenance. It is published for transparency and to document ongoing engineering work. It is **not a stable release**, **not production-ready**, and **not recommended for deployment, integration, or use with real data or credentials**. Features, APIs, configuration, and security controls may change or be incomplete. Use only isolated local test environments with synthetic data.
+
 **A policy-enforcement boundary for tool-using AI agents.**
 
 Agent Guard Proxy is a Python/FastAPI service that authenticates an agent's delegated identity, evaluates each tool invocation against deterministic YAML policies, records the decision in an HMAC-linked audit stream, and forwards only approved calls to a downstream tool server.
@@ -53,7 +58,7 @@ The included demo uses a local REST tool contract. **It is not a native MCP JSON
 | Demo | Pydantic AI agent plus role-bounded SQLite customer tool server |
 | Tests | Authentication, policy decisions, forwarding, audit integrity, and demo helper tests |
 
-## Quick start
+## Local development (experimental only)
 
 ### Requirements
 
@@ -61,7 +66,7 @@ The included demo uses a local REST tool contract. **It is not a native MCP JSON
 - [uv](https://docs.astral.sh/uv/)
 - API key for at least one supported model provider only if you want to run the live agent (Groq and/or OpenRouter)
 
-### 1. Clone and install
+The steps below are for contributors experimenting locally. They are not deployment instructions or an indication that the project is ready for use.\n\n### 1. Clone and install
 
 ```bash
 git clone https://github.com/Abhilash1401/security-proxy-for-AI-agents.git
@@ -184,7 +189,7 @@ roles:
 
 This is a demonstration of the policy format, not a universal policy template. Review the [configuration guide](docs/configuration.md) before defining rules for your own tools.
 
-## Run tests
+## Run tests (development validation only)
 
 ```bash
 uv run pytest
@@ -200,7 +205,7 @@ The automated suite uses local test fixtures and mocked downstream HTTP response
 - [Contributing](CONTRIBUTING.md)
 - [Security vulnerability reporting](SECURITY.md)
 
-## Security boundaries and limitations
+## Security boundaries and limitations\n\nPassing automated tests does not establish production readiness or security assurance. The test suite is a development aid, not a security certification.
 
 This project is a reference implementation, not a complete agent-security platform.
 
