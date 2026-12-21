@@ -25,14 +25,14 @@ class ToolCallRequest(BaseModel):
         ...,
         min_length=1,
         max_length=128,
-        pattern=r"^[a-zA-Z0-9_\\-]+$",
+        pattern=r"^[a-zA-Z0-9_\-]+$",
         description="Identifier of the downstream tool to invoke.",
     )
     agent_id: str = Field(
         default="default-agent",
         min_length=1,
         max_length=128,
-        pattern=r"^[a-zA-Z0-9_.\\-]+$",
+        pattern=r"^[a-zA-Z0-9_.\-]+$",
         description="Identifier of the calling autonomous agent instance.",
     )
     arguments: dict[str, Any] = Field(
