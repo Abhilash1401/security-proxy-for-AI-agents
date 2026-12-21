@@ -1,4 +1,4 @@
-"""FastAPI application entrypoint with lifespan httpx client and latency middleware."""
+"""FastAPI application entrypoint with managed clients and request controls."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -11,6 +11,7 @@ import httpx
 from proxy.api.routes import router
 from proxy.config import get_settings
 from proxy.core.audit import AuditChain
+from proxy.core.middleware import RequestSecurityMiddleware
 from proxy.services.policy_engine import PolicyEngine
 
 
@@ -40,19 +41,18 @@ app = FastAPI(
 
 @app.middleware("http")
 async def process_time_middleware(request: Request, call_next) -> Response:
-    """Attach request ID and X-Process-Time-Ms header to every HTTP response."""
+    """Attach request ID and processing-time headers to every HTTP response."""
     request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
     request.state.request_id = request_id
     start_time = time.perf_counter()
-
     response = await call_next(request)
-
     elapsed_ms = (time.perf_counter() - start_time) * 1000.0
     response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.3f}"
     response.headers["X-Request-ID"] = request_id
     return response
 
 
+app.add_middleware(RequestSecurityMiddleware)
 app.include_router(router)
 
 

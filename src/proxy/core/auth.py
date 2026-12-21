@@ -26,7 +26,7 @@ def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Security(bearer_scheme)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> UserContext:
-    """Validate Authorization: Bearer <token> and return verified UserContext."""
+    """Validate a bearer token, including issuer, audience, and time claims."""
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -39,7 +39,9 @@ def get_current_user(
             credentials.credentials,
             settings.jwt_secret,
             algorithms=[settings.jwt_algorithm],
-            options={"require": ["sub", "role", "exp"]},
+            issuer=settings.jwt_issuer,
+            audience=settings.jwt_audience,
+            options={"require": ["iss", "aud", "sub", "role", "iat", "exp"]},
         )
     except InvalidTokenError as exc:
         raise HTTPException(

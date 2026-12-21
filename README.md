@@ -49,13 +49,14 @@ The included demo uses a local REST tool contract. **It is not a native MCP JSON
 
 | Area | Current implementation |
 |---|---|
-| Identity | HS256/HS384/HS512 JWT verification; requires `sub`, `role`, and `exp` |
+| Identity | HS256/HS384/HS512 JWT verification; requires `iss`, `aud`, `sub`, `role`, `iat`, and `exp` |
 | Policy | YAML role/tool allow-rules, required regex patterns, numeric bounds, blocked patterns, default deny |
 | Failure behavior | Policy evaluation exceptions are denied; downstream timeouts and failures are mapped to gateway errors |
 | Forwarding | HTTP POST to a configured downstream REST tool endpoint |
 | Audit | Structured JSON records with sequence, previous-record linkage, and HMAC integrity |
 | API | FastAPI `/health` and `POST /v1/proxy/execute` endpoints |
 | Demo | Pydantic AI agent plus role-bounded SQLite customer tool server |
+| Request controls | Bounded request bodies, UUID request IDs, and per-process per-IP execution rate limiting |
 | Tests | Authentication, policy decisions, forwarding, audit integrity, and demo helper tests |
 
 ## Local development (experimental only)
@@ -66,7 +67,9 @@ The included demo uses a local REST tool contract. **It is not a native MCP JSON
 - [uv](https://docs.astral.sh/uv/)
 - API key for at least one supported model provider only if you want to run the live agent (Groq and/or OpenRouter)
 
-The steps below are for contributors experimenting locally. They are not deployment instructions or an indication that the project is ready for use.\n\n### 1. Clone and install
+The steps below are for contributors experimenting locally. They are not deployment instructions or an indication that the project is ready for use.
+
+### 1. Clone and install
 
 ```bash
 git clone https://github.com/Abhilash1401/security-proxy-for-AI-agents.git
@@ -205,13 +208,16 @@ The automated suite uses local test fixtures and mocked downstream HTTP response
 - [Contributing](CONTRIBUTING.md)
 - [Security vulnerability reporting](SECURITY.md)
 
-## Security boundaries and limitations\n\nPassing automated tests does not establish production readiness or security assurance. The test suite is a development aid, not a security certification.
+## Security boundaries and limitations
+
+Passing automated tests does not establish production readiness or security assurance. The test suite is a development aid, not a security certification.
 
 This project is a reference implementation, not a complete agent-security platform.
 
-- Regex-based policy checks are not a semantic parser for SQL or arbitrary tool languages. Enforce permissions again in the downstream service and database.
-- The proxy trusts the configured JWT issuer and shared signing secret. Use a controlled issuer, short token lifetimes, key rotation, and a managed secret store.
+- Regex-based policy checks are not a semantic parser for SQL or arbitrary tool languages. Policy regex execution has a timeout and size limits, but policies must still be treated as trusted configuration. Enforce permissions again in the downstream service and database.
+- JWT verification checks configured issuer and audience claims as well as signature and time claims. The shared HMAC secret still requires controlled issuance, short token lifetimes, key rotation, and managed secret storage.
 - The demo forwards identity using headers. The downstream service must be reachable only through trusted network paths and must independently validate or trust those headers only from the proxy.
+- Request rate limiting is in-memory and per process; multi-worker or multi-replica deployments need a shared gateway or distributed limiter.
 - The current audit chain is process-local and emitted as structured log records. It is not a durable, tamper-proof external log service; protect, ship, retain, and independently verify logs in a real deployment.
 - The SQLite service is deliberately narrow and uses synthetic data. Do not expose it to untrusted networks or use it as a production database.
 - The demo's role tokens are generated locally for demonstration. Replace this flow with your organization's identity provider before deployment.

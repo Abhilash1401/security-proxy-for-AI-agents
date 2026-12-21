@@ -181,6 +181,8 @@ async def test_role_permissions_flow_through_proxy_to_sqlite(
             {
                 "sub": f"test-{role}",
                 "role": role,
+                "iss": "agent-guard-proxy",
+                "aud": "agent-guard-clients",
                 "iat": now,
                 "exp": now + timedelta(minutes=5),
             },

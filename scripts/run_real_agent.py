@@ -87,6 +87,8 @@ def _mint_role_token(role: str) -> str:
         {
             "sub": f"live-{role}",
             "role": role,
+            "iss": settings.jwt_issuer,
+            "aud": settings.jwt_audience,
             "iat": now,
             "exp": now + timedelta(minutes=10),
         },
