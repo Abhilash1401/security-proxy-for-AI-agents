@@ -1,0 +1,66 @@
+"""PyJWT Bearer verification dependency returning UserContext(user_id, role)."""
+
+from typing import Annotated
+
+import jwt
+from fastapi import Depends, HTTPException, Security, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt import InvalidTokenError
+from pydantic import BaseModel, ConfigDict
+
+from proxy.config import Settings, get_settings
+
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+class UserContext(BaseModel):
+    """Cryptographically verified identity extracted solely from JWT claims."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    user_id: str
+    role: str
+
+
+def get_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Security(bearer_scheme)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> UserContext:
+    """Validate Authorization: Bearer <token> and return verified UserContext."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing or malformed Bearer token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+            options={"require": ["sub", "role", "exp"]},
+        )
+    except InvalidTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired Bearer token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+    user_id = payload.get("sub")
+    role = payload.get("role")
+    if not isinstance(user_id, str) or not user_id.strip():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="JWT 'sub' claim must be a non-empty string.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if not isinstance(role, str) or not role.strip():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="JWT 'role' claim must be a non-empty string.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return UserContext(user_id=user_id, role=role)

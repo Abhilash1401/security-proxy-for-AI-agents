@@ -1,0 +1,22 @@
+version: "1.0"
+default_effect: deny
+
+global_blocked_patterns: []
+
+roles:
+  intern:
+    allowed_tools:
+      query_database:
+        required_patterns:
+          sql: '(?i)^\s*SELECT\b'
+        blocked_patterns:
+          - '(?i)\b(?:DROP|DELETE|UPDATE|INSERT|ALTER)\b'
+          - '(?i)\badmin_secrets\b'
+  manager:
+    allowed_tools:
+      query_database:
+        required_patterns:
+          sql: '(?i)^\s*(?:SELECT|INSERT|UPDATE|DELETE)\b'
+        blocked_patterns:
+          - '(?i)\b(?:DROP|ALTER)\b'
+          - '(?i)\badmin_secrets\b'
