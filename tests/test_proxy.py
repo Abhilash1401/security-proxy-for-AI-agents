@@ -650,3 +650,75 @@ async def test_execution_rate_limit_returns_429(
     assert first.status_code == 401
     assert second.status_code == 429
     assert second.headers.get("Retry-After")
+
+
+def _append_test_audit_record(chain: AuditChain, request_id: str) -> dict[str, object]:
+    return chain.append(
+        user_id="audit-user",
+        role="tester",
+        agent_id="audit-agent",
+        tool_name="read_customer",
+        verdict="ALLOW",
+        reason="test decision",
+        latency_ms=1.25,
+        request_id=request_id,
+    )
+
+
+def test_persistent_audit_chain_survives_restart(tmp_path: Path) -> None:
+    database = tmp_path / "audit" / "events.sqlite3"
+    first = AuditChain(TEST_AUDIT_KEY, database)
+    record_one = _append_test_audit_record(first, "request-1")
+    _append_test_audit_record(first, "request-2")
+
+    restarted = AuditChain(TEST_AUDIT_KEY, database)
+    record_three = _append_test_audit_record(restarted, "request-3")
+
+    assert record_three["sequence"] == 3
+    assert record_three["chain_id"] == record_one["chain_id"]
+    assert restarted.verify_persisted()
+    assert [row["sequence"] for row in restarted.read_records()] == [1, 2, 3]
+
+
+def test_persistent_audit_chain_detects_record_tampering(tmp_path: Path) -> None:
+    import sqlite3
+
+    database = tmp_path / "audit.sqlite3"
+    chain = AuditChain(TEST_AUDIT_KEY, database)
+    _append_test_audit_record(chain, "request-1")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE audit_records SET record_json = REPLACE(record_json, 'test decision', 'altered')"
+        )
+
+    with pytest.raises(RuntimeError, match="integrity verification failed"):
+        AuditChain(TEST_AUDIT_KEY, database)
+
+
+def test_persistent_audit_chain_detects_deleted_tail_record(tmp_path: Path) -> None:
+    import sqlite3
+
+    database = tmp_path / "audit.sqlite3"
+    chain = AuditChain(TEST_AUDIT_KEY, database)
+    _append_test_audit_record(chain, "request-1")
+    _append_test_audit_record(chain, "request-2")
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("DELETE FROM audit_records WHERE sequence = 2")
+
+    with pytest.raises(RuntimeError, match="head checkpoint mismatch"):
+        AuditChain(TEST_AUDIT_KEY, database)
+
+
+def test_two_persistent_audit_instances_serialize_appends(tmp_path: Path) -> None:
+    database = tmp_path / "audit.sqlite3"
+    first = AuditChain(TEST_AUDIT_KEY, database)
+    second = AuditChain(TEST_AUDIT_KEY, database)
+
+    _append_test_audit_record(first, "request-1")
+    _append_test_audit_record(second, "request-2")
+
+    restarted = AuditChain(TEST_AUDIT_KEY, database)
+    assert [row["sequence"] for row in restarted.read_records()] == [1, 2]
+    assert restarted.verify_persisted()
