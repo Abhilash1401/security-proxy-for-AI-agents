@@ -637,14 +637,16 @@ async def test_execution_rate_limit_returns_429(
     monkeypatch.setenv("RATE_LIMIT_REQUESTS", "1")
     monkeypatch.setenv("RATE_LIMIT_WINDOW_SECONDS", "60")
     get_settings.cache_clear()
-    first = await client.post(
-        "/v1/proxy/execute",
-        json={"tool_name": "read_customer", "arguments": {"limit": 10}},
-    )
-    second = await client.post(
-        "/v1/proxy/execute",
-        json={"tool_name": "read_customer", "arguments": {"limit": 10}},
-    )
+    transport = httpx.ASGITransport(app=proxy_app, client=("192.0.2.250", 12345))
+    async with httpx.AsyncClient(transport=transport, base_url="http://proxy.local") as isolated:
+        first = await isolated.post(
+            "/v1/proxy/execute",
+            json={"tool_name": "read_customer", "arguments": {"limit": 10}},
+        )
+        second = await isolated.post(
+            "/v1/proxy/execute",
+            json={"tool_name": "read_customer", "arguments": {"limit": 10}},
+        )
     assert first.status_code == 401
     assert second.status_code == 429
     assert second.headers.get("Retry-After")
