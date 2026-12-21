@@ -85,6 +85,8 @@ def _make_token(
     secret: str = TEST_SECRET,
     algorithm: str = "HS256",
     expires_delta: timedelta = timedelta(minutes=15),
+    issuer: str = "agent-guard-proxy",
+    audience: str = "agent-guard-clients",
 ) -> str:
     """Mint a short-lived JWT for a local test request."""
     now = datetime.now(timezone.utc)
@@ -92,6 +94,8 @@ def _make_token(
         {
             "sub": user_id,
             "role": role,
+            "iss": issuer,
+            "aud": audience,
             "iat": now,
             "exp": now + expires_delta,
         },
@@ -108,7 +112,7 @@ def test_role_picker_defaults_to_intern(monkeypatch: pytest.MonkeyPatch) -> None
 def test_role_token_uses_selected_claim() -> None:
     authorization = _authorization_headers("manager")["Authorization"]
     token = authorization.removeprefix("Bearer ")
-    claims = jwt.decode(token, TEST_SECRET, algorithms=["HS256"])
+    claims = jwt.decode(token, TEST_SECRET, algorithms=["HS256"], issuer="agent-guard-proxy", audience="agent-guard-clients")
     assert claims["sub"] == "live-manager"
     assert claims["role"] == "manager"
 
@@ -574,3 +578,53 @@ async def test_oversized_jwt_identity_claims_are_rejected(
         json={"tool_name": "read_customer", "arguments": {"limit": 10}},
     )
     assert role_response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_jwt_wrong_issuer_and_audience_are_rejected(client: httpx.AsyncClient) -> None:
+    for token in (
+        _make_token(user_id="intern-01", role="intern", issuer="untrusted-issuer"),
+        _make_token(user_id="intern-01", role="intern", audience="another-service"),
+    ):
+        response = await client.post(
+            "/v1/proxy/execute",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"tool_name": "read_customer", "arguments": {"customer_id": "record-101", "limit": 10}},
+        )
+        assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_oversized_request_body_is_rejected(client: httpx.AsyncClient) -> None:
+    response = await client.post(
+        "/v1/proxy/execute",
+        content=b"x" * 1_048_577,
+        headers={"Content-Type": "application/json", "X-Request-ID": "invalid-id"},
+    )
+    assert response.status_code == 413
+    assert response.headers["X-Request-ID"]
+    assert response.headers["X-Request-ID"] != "invalid-id"
+
+
+def test_policy_regex_timeout_fails_closed(tmp_path: Path) -> None:
+    path = tmp_path / "regex-policy.yaml"
+    path.write_text(
+        "roles:\n  analyst:\n    allowed_tools:\n      inspect:\n        required_patterns:\n          value: '^(a+)+$'\n",
+        encoding="utf-8",
+    )
+    engine = PolicyEngine(path)
+    decision = engine.evaluate(
+        role="analyst", tool_name="inspect", arguments={"value": "a" * 50_000 + "!"}
+    )
+    assert decision.allowed is False
+    assert "timed out" in decision.reason
+
+
+def test_policy_regex_length_is_bounded(tmp_path: Path) -> None:
+    path = tmp_path / "long-regex-policy.yaml"
+    path.write_text(
+        "roles:\n  analyst:\n    allowed_tools:\n      inspect:\n        blocked_patterns:\n          - '" + ("a" * 257) + "'\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="exceeds 256 characters"):
+        PolicyEngine(path)
