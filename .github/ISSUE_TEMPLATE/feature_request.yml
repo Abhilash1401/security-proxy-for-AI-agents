@@ -22,4 +22,5 @@ body:
     attributes:
       label: Security and compatibility considerations
       description: Could this affect identity, policy, forwarding, audit, or deployment?
+    validations:
       required: false
